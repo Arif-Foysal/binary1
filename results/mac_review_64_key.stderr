@@ -1,0 +1,36 @@
+Pinned to core 0, N=8388608, queries=100000, reps=1, variants=5, iterations=5
+
+--- Iteration 1/5 ---
+  wav_prefetch_4 (pos=0) p50=583 p90=916 p99=1709 mean=653 stddev=1081 [100000 samples]
+  baseline (pos=1) p50=542 p90=833 p99=1166 mean=577 stddev=548 [100000 samples]
+  wav_prefetch_24 (pos=2) p50=500 p90=792 p99=1125 mean=533 stddev=645 [100000 samples]
+  wav_prefetch_7 (pos=3) p50=459 p90=750 p99=1167 mean=515 stddev=758 [100000 samples]
+  wav_prefetch_32 (pos=4) p50=625 p90=917 p99=1417 mean=677 stddev=1479 [100000 samples]
+
+--- Iteration 2/5 ---
+  wav_prefetch_24 (pos=0) p50=500 p90=750 p99=1083 mean=510 stddev=417 [100000 samples]
+  baseline (pos=1) p50=500 p90=791 p99=1083 mean=538 stddev=375 [100000 samples]
+  wav_prefetch_7 (pos=2) p50=458 p90=708 p99=1000 mean=464 stddev=367 [100000 samples]
+  wav_prefetch_32 (pos=3) p50=542 p90=792 p99=1125 mean=565 stddev=384 [100000 samples]
+  wav_prefetch_4 (pos=4) p50=500 p90=791 p99=1042 mean=533 stddev=378 [100000 samples]
+
+--- Iteration 3/5 ---
+  wav_prefetch_24 (pos=0) p50=459 p90=750 p99=1042 mean=499 stddev=357 [100000 samples]
+  baseline (pos=1) p50=500 p90=750 p99=1041 mean=520 stddev=364 [100000 samples]
+  wav_prefetch_7 (pos=2) p50=417 p90=708 p99=958 mean=452 stddev=347 [100000 samples]
+  wav_prefetch_32 (pos=3) p50=541 p90=792 p99=1209 mean=567 stddev=396 [100000 samples]
+  wav_prefetch_4 (pos=4) p50=500 p90=791 p99=1042 mean=531 stddev=403 [100000 samples]
+
+--- Iteration 4/5 ---
+  wav_prefetch_4 (pos=0) p50=500 p90=792 p99=1083 mean=541 stddev=387 [100000 samples]
+  wav_prefetch_24 (pos=1) p50=459 p90=750 p99=1042 mean=497 stddev=373 [100000 samples]
+  wav_prefetch_7 (pos=2) p50=417 p90=708 p99=1000 mean=463 stddev=398 [100000 samples]
+  wav_prefetch_32 (pos=3) p50=542 p90=792 p99=1166 mean=570 stddev=430 [100000 samples]
+  baseline (pos=4) p50=500 p90=791 p99=1083 mean=535 stddev=347 [100000 samples]
+
+--- Iteration 5/5 ---
+  wav_prefetch_4 (pos=0) p50=500 p90=791 p99=1042 mean=530 stddev=335 [100000 samples]
+  wav_prefetch_24 (pos=1) p50=500 p90=750 p99=1042 mean=504 stddev=347 [100000 samples]
+  baseline (pos=2) p50=500 p90=792 p99=1084 mean=544 stddev=376 [100000 samples]
+  wav_prefetch_7 (pos=3) p50=417 p90=708 p99=959 mean=457 stddev=344 [100000 samples]
+  wav_prefetch_32 (pos=4) p50=542 p90=792 p99=1125 mean=571 stddev=414 [100000 samples]
