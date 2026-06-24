@@ -1,0 +1,75 @@
+Array: 67108864 elements (512 MB)
+Queries: 200000
+W values: 2 4 8 16 32 
+Warming up...
+Running baseline...
+Running wavefront w=2...
+Running wavefront w=4...
+Running wavefront w=8...
+Running wavefront w=16...
+Running wavefront w=32...
+{
+  "array_size": 67108864,
+  "array_bytes": 536870912,
+  "n_queries": 200000,
+  "variants": [
+    {
+      "w": 0,
+      "label": "baseline",
+      "median_ns": 1422.0,
+      "p99_ns": 2624.0,
+      "mean_ns": 1472.5,
+      "correct": 200000,
+      "total_queries": 200000
+    },
+    {
+      "w": 2,
+      "label": "wavefront_2",
+      "median_ns": 1462.0,
+      "p99_ns": 2715.0,
+      "mean_ns": 1522.5,
+      "correct": 200000,
+      "total_queries": 200000
+    }
+,
+    {
+      "w": 4,
+      "label": "wavefront_4",
+      "median_ns": 1423.0,
+      "p99_ns": 2655.0,
+      "mean_ns": 1486.7,
+      "correct": 200000,
+      "total_queries": 200000
+    }
+,
+    {
+      "w": 8,
+      "label": "wavefront_8",
+      "median_ns": 1403.0,
+      "p99_ns": 2605.0,
+      "mean_ns": 1458.6,
+      "correct": 200000,
+      "total_queries": 200000
+    }
+,
+    {
+      "w": 16,
+      "label": "wavefront_16",
+      "median_ns": 1403.0,
+      "p99_ns": 2555.0,
+      "mean_ns": 1455.6,
+      "correct": 200000,
+      "total_queries": 200000
+    }
+,
+    {
+      "w": 32,
+      "label": "wavefront_32",
+      "median_ns": 1443.0,
+      "p99_ns": 2635.0,
+      "mean_ns": 1499.4,
+      "correct": 200000,
+      "total_queries": 200000
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+Detected CPU freq: 2.10 GHz (2096 MHz)
+Array: 16777216 elements (128 MB)
+Queries: 100000, Repetitions: 3
+W values: 2 4 8 16 32 
+
+Warming up...
+
+Running 3 repetitions...
+  Rep 1/3
+  Rep 2/3
+  Rep 3/3
+
+--- Flushed (worst-case DRAM) test, 5000 queries ---
+  w=0 flushed: 4179 cycles (1994 ns)
+  w=2 flushed: 4557 cycles (2174 ns)
+  w=4 flushed: 4452 cycles (2124 ns)
+  w=8 flushed: 4158 cycles (1984 ns)
+  w=16 flushed: 4410 cycles (2104 ns)
+  w=32 flushed: 5082 cycles (2424 ns)

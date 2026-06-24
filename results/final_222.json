@@ -1,0 +1,25 @@
+{
+  "array_size": 4194304,
+  "array_bytes": 33554432,
+  "n_queries": 200000,
+  "n_reps": 5,
+  "cpu_freq_ghz": 2.096,
+  "variants": [
+    {"label": "baseline", "median_ns": 791.5, "speedup_pct": 0.0, "correct": 1000000},
+    {"label": "wf_3", "median_ns": 691.3, "speedup_pct": 12.7, "correct": 1000000},
+    {"label": "wf_5", "median_ns": 641.2, "speedup_pct": 19.0, "correct": 1000000},
+    {"label": "wf_7", "median_ns": 631.2, "speedup_pct": 20.3, "correct": 1000000},
+    {"label": "wf_10", "median_ns": 641.2, "speedup_pct": 19.0, "correct": 1000000},
+    {"label": "wf_24", "median_ns": 621.2, "speedup_pct": 21.5, "correct": 1000000},
+    {"label": "rec_3_x4", "median_ns": 681.3, "speedup_pct": 13.9, "correct": 1000000},
+    {"label": "rec_5_x4", "median_ns": 641.2, "speedup_pct": 19.0, "correct": 1000000},
+    {"label": "rec_7_x4", "median_ns": 641.2, "speedup_pct": 19.0, "correct": 1000000},
+    {"label": "rec_10_x4", "median_ns": 641.2, "speedup_pct": 19.0, "correct": 1000000},
+    {"label": "rec_24_x4", "median_ns": 641.2, "speedup_pct": 19.0, "correct": 1000000},
+    {"label": "pa_3_d5", "median_ns": 741.4, "speedup_pct": 6.3, "correct": 1000000},
+    {"label": "pa_5_d5", "median_ns": 701.3, "speedup_pct": 11.4, "correct": 1000000},
+    {"label": "pa_7_d5", "median_ns": 701.3, "speedup_pct": 11.4, "correct": 1000000},
+    {"label": "pa_10_d5", "median_ns": 711.3, "speedup_pct": 10.1, "correct": 1000000},
+    {"label": "pa_24_d5", "median_ns": 691.3, "speedup_pct": 12.7, "correct": 1000000}
+  ]
+}

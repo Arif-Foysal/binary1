@@ -1,0 +1,17 @@
+Pinned to core 0
+Detected CPU freq: 2.10 GHz (CV=0.00%)
+Array: 4194304 elements (32 MB)
+Queries: 200000, Reps: 10
+Warming up...
+
+Running 14 variants x 10 reps (pinned to core 0)...
+  Rep 1/10
+  Rep 2/10
+  Rep 3/10
+  Rep 4/10
+  Rep 5/10
+  Rep 6/10
+  Rep 7/10
+  Rep 8/10
+  Rep 9/10
+  Rep 10/10

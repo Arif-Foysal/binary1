@@ -1,0 +1,71 @@
+{
+  "array_size": 33554432,
+  "array_bytes": 268435456,
+  "n_queries": 100000,
+  "n_reps": 3,
+  "cpu_freq_ghz": 2.096,
+  "variants": [
+    {
+      "w": 0,
+      "label": "baseline",
+      "median_cycles": 2814,
+      "median_ns": 1342.5,
+      "p99_of_medians_ns": 1342.5,
+      "correct": 300000,
+      "total_queries": 300000
+    },
+    {
+      "w": 2,
+      "label": "wavefront_2",
+      "median_cycles": 2793,
+      "median_ns": 1332.5,
+      "p99_of_medians_ns": 1332.5,
+      "correct": 300000,
+      "total_queries": 300000
+    },
+    {
+      "w": 4,
+      "label": "wavefront_4",
+      "median_cycles": 2772,
+      "median_ns": 1322.5,
+      "p99_of_medians_ns": 1322.5,
+      "correct": 300000,
+      "total_queries": 300000
+    },
+    {
+      "w": 8,
+      "label": "wavefront_8",
+      "median_cycles": 2793,
+      "median_ns": 1332.5,
+      "p99_of_medians_ns": 1332.5,
+      "correct": 300000,
+      "total_queries": 300000
+    },
+    {
+      "w": 16,
+      "label": "wavefront_16",
+      "median_cycles": 2772,
+      "median_ns": 1322.5,
+      "p99_of_medians_ns": 1322.5,
+      "correct": 300000,
+      "total_queries": 300000
+    },
+    {
+      "w": 32,
+      "label": "wavefront_32",
+      "median_cycles": 2961,
+      "median_ns": 1412.6,
+      "p99_of_medians_ns": 1412.6,
+      "correct": 300000,
+      "total_queries": 300000
+    }
+  ],
+  "flushed_test": [
+    {"w": 0, "flushed_median_cycles": 6699, "flushed_median_ns": 3196.0},
+    {"w": 2, "flushed_median_cycles": 6720, "flushed_median_ns": 3206.0},
+    {"w": 4, "flushed_median_cycles": 5838, "flushed_median_ns": 2785.2},
+    {"w": 8, "flushed_median_cycles": 6174, "flushed_median_ns": 2945.5},
+    {"w": 16, "flushed_median_cycles": 6657, "flushed_median_ns": 3175.9},
+    {"w": 32, "flushed_median_cycles": 7224, "flushed_median_ns": 3446.4}
+  ]
+}

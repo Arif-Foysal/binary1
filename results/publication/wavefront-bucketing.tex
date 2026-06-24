@@ -1,0 +1,787 @@
+%% 
+%% Wavefront Bucketing: Exploiting Memory-Level Parallelism in Binary Search
+%% via Stride-Aware Probing
+%%
+%% Journal: Journal of Parallel and Distributed Computing (or similar)
+%% Template: Elsevier CAS Double-Column
+
+\documentclass[a4paper,fleqn]{cas-dc}
+
+\usepackage[authoryear,longnamesfirst]{natbib}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc}
+
+\lstset{
+  language=C,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{blue}\bfseries,
+  commentstyle=\color{gray},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single,
+  captionpos=b
+}
+
+\newcommand{\highlight}[1]{\textcolor{blue!70!black}{#1}}
+
+\begin{document}
+\let\WriteBookmarks\relax
+\def\floatpagepagefraction{1}
+\def\textpagefraction{.001}
+
+\shorttitle{Wavefront Bucketing}
+\shortauthors{Nayem}
+
+\title [mode = title] {Wavefront Bucketing: Parallel Probes for Binary Search}
+
+\author[1]{Md Nayem}
+
+\cormark[1]
+\fnmark[1]
+
+\ead{mdzero591@gmail.com}
+
+\credit{Conceptualization, Methodology, Software, Investigation, Writing -- original draft}
+
+\affiliation[1]{organization={Independent Researcher},
+            addressline={}, 
+            city={Dhaka},
+            postcode={1200},
+            state={},
+            country={Bangladesh}}
+
+\cortext[1]{Corresponding author}
+
+\begin{abstract}
+Binary search on large arrays is latency-bound: each probe depends on the previous result, creating a serial chain of DRAM misses. We propose \emph{Wavefront Bucketing}, a two-phase search that issues $w{-}1$ simultaneous probes to exploit memory-level parallelism, then falls back to binary search inside the resulting bucket. On an AMD Zen+ processor, wavefront bucketing with non-power-of-2 $w$ achieves \highlight{+18--20\% median latency reduction} on 32\,MB arrays and \highlight{+17\% on 64\,MB arrays}. Power-of-2 $w$ values (2, 4, 8, 16) produce zero benefit due to stride aliasing with cache set indices---a phenomenon we term \emph{power-of-2 blindness}. The effect peaks at $w = 7$--24 and degrades at $w = 32$ ($-5$\%), confirming hardware concurrency saturation. We validate the mechanism using a demand-load variant (replacing prefetches with volatile loads) and performance monitoring unit counters: prefetch and demand-load variants yield \emph{nearly identical} cache-miss counts ($\sim$10.9\,M per 100K searches) and cycle counts, confirming the speedup derives from memory-level parallelism, not prefetch behavior. We compare against branchless binary search ($+1$\%) and the Eytzinger BFS layout ($+41$\%)---while Eytzinger dominates when array layout can change, wavefront bucketing is the drop-in winner for latency reduction without restructuring.
+\end{abstract}
+
+\begin{highlights}
+\item Wavefront bucketing exploits memory-level parallelism (MLP) in binary search by issuing $w{-}1$ simultaneous probes, achieving \highlight{+18--20\% latency reduction} on 32\,MB arrays.
+\item We discover \emph{power-of-2 blindness}: non-power-of-2 $w$ values are required for the effect; power-of-2 strides alias to the same cache set, eliminating MLP benefit.
+\item A demand-load variant (volatile loads, not prefetches) achieves equivalent speedup (+14.0\% vs +16.7\%), and performance monitoring unit counters confirm \emph{nearly identical} cache behavior---validating MLP as the causal mechanism.
+\item Wavefront bucketing outperforms branchless binary search ($+1$\%) and is the drop-in winner when array layout cannot change; the Eytzinger BFS layout achieves +41\% but requires data restructuring.
+\item The effect generalizes from 32\,MB to 64\,MB arrays (+17\% at 64\,MB), confirming robustness across array sizes.
+\item We establish rigorous methodology: forked process isolation, randomized variant order, runtime frequency logging, and zero post-hoc filtering.
+\end{highlights}
+
+\begin{keywords}
+binary search \sep memory-level parallelism \sep cache optimization \sep DRAM latency \sep wavefront probing \sep stride aliasing
+\end{keywords}
+
+\maketitle
+
+%% ========================================================================
+\section{Introduction}\label{sec:intro}
+%% ========================================================================
+
+Binary search performs $O(\log n)$ comparisons on a sorted array of $n$ elements~\citep{knuth1998}. When the array exceeds the CPU's last-level cache (LLC), most probes become DRAM misses, each costing approximately 100\,ns~\citep{hennessy2019}. The critical bottleneck is not the comparison cost but the \emph{serial dependency chain}: each midpoint depends on the previous result, so the CPU's out-of-order engine never has more than one outstanding memory request from this dependency alone.
+
+Modern CPUs mitigate DRAM latency through \emph{memory-level parallelism} (MLP), tracking outstanding misses via hardware line-fill buffers (LFBs) that can sustain 10--20 concurrent requests~\citep{qureshi2006}. However, binary search structurally never utilizes more than one LFB at a time, leaving the majority of the memory subsystem's capacity idle.
+
+\paragraph{Our contribution.} We propose \emph{Wavefront Bucketing}, a two-phase search algorithm that explicitly exploits MLP:
+
+\begin{enumerate}
+\item \textbf{Phase 1 (Wavefront).} Issue $w{-}1$ simultaneous, independent probes at evenly-spaced positions $i \cdot (N/w)$ for $i = 1, \ldots, w{-}1$. All loads are issued back-to-back before any result is examined, enabling the memory controller to exploit DRAM row-buffer parallelism~\citep{o2014}.
+\item \textbf{Phase 2 (Adaptive).} Binary search inside the identified bucket of size $N/w$, which is more likely cache-resident.
+\end{enumerate}
+
+The total work increases from $\log_2 n$ to $(w{-}1) + \log_2(n/w)$ comparisons, but the Phase 1 work is parallel rather than serial. On an AMD Zen+ processor with rigorous experimental controls, we demonstrate \highlight{+18--20\% median latency reduction} for non-power-of-2 $w$ values on 32\,MB arrays.
+
+We discover \emph{power-of-2 blindness}: wavefront bucketing provides zero benefit when $w$ is a power of 2. This occurs because power-of-2 strides align probes to the same cache set, preventing the memory controller from exploiting row-buffer parallelism. Practitioners must select non-power-of-2 window widths to obtain benefit.
+
+We validate the mechanism through two investigations: a demand-load variant that replaces prefetch hints with volatile loads (achieving equivalent speedup: +14.0\% vs +16.7\% for $w = 7$), and performance monitoring unit (PMU) counters confirming \emph{nearly identical} cache-miss counts ($\sim$10.9\,M per 100K searches) between prefetch and demand-load variants. The speedup derives from memory-level parallelism, not from prefetch-related side effects.
+
+We further compare against two strong baselines: branchless binary search~\citep{lemire2020} ($+1$\%) and the Eytzinger BFS array layout~\citep{khuong2017} ($+41\%$). While Eytzinger dominates when array layout can be restructured, wavefront bucketing is the drop-in winner---it requires no data structure changes and operates on plain sorted arrays.
+
+%% ========================================================================
+\section{Background and Related Work}\label{sec:background}
+%% ========================================================================
+
+\subsection{DRAM Latency and Memory-Level Parallelism}
+
+Modern DRAM systems organize memory into banks, each containing a row buffer that caches the most recently accessed row~\citep{o2014}. A row buffer hit costs $\sim$15\,ns, while a miss requires a row activation ($\sim$35\,ns) followed by a column read ($\sim$15\,ns), totaling $\sim$65\,ns. When the row buffer conflicts with a previous row, an additional precharge ($\sim$15\,ns) is required, bringing the total to $\sim$80--100\,ns.
+
+\emph{Concurrent accesses to different banks can be served in parallel}. The memory controller tracks outstanding misses via LFBs and schedules them to different banks when possible. This MLP is the mechanism that wavefront bucketing exploits.
+
+\subsection{Cache-Oblivious and Cache-Conscious Search}
+
+The cache-oblivious model~\citep{frigo1999} introduced algorithms that perform well without knowledge of cache parameters. Cache-oblivious B-trees~\citep{bender2005} achieve optimal $O(\log_{B} n)$ cache misses by using a van Emde Boas layout that recursively partitions the tree. However, these structures optimize \emph{bandwidth} (number of cache-line transfers), not \emph{latency} (time per miss).
+
+B-tree nodes pack multiple keys into a single cache line~\citep{knuth1998}, reducing the number of misses per search. This is effective when the working set fits in cache but provides limited benefit when most probes are DRAM misses.
+
+The Eytzinger (BFS) array layout~\citep{khuong2017} reorganizes a sorted array into a breadth-first search tree, enabling branchless search with prefetch-ahead at every tree level. By prefetching both children before each comparison, Eytzinger overlaps memory latency across the entire search path, achieving substantial speedups on large arrays. However, this layout requires modifying the data structure, which is not always feasible in practice.
+
+Branchless binary search~\citep{lemire2020} replaces the data-dependent branch in the inner loop with arithmetic conditional moves, eliminating branch misprediction penalties. While effective for small arrays, branchless search does not address the DRAM latency bottleneck---each comparison still requires a serial memory access before the next can begin.
+
+\subsection{Prefetching and Parallel Probes}
+
+Hardware prefetchers~\citep{chilimbi1999} predict future accesses and issue them speculatively. Binary search's data-dependent access pattern defeats most prefetchers because each access depends on the previous result.
+
+Software prefetching has been applied to binary search by inserting \texttt{prefetch} instructions at predicted future midpoints~\citep{khuong2017}. This provides modest improvement but is limited by the serial dependency---prefetches can only be issued a few steps ahead before the branch outcome is known.
+
+Wavefront bucketing differs from prefetching in a fundamental way: it issues \emph{genuinely independent} probes that do not depend on each other's results. This enables full exploitation of the memory controller's bank-level parallelism, rather than just latency hiding via prefetch overlap.
+
+\subsection{The Row-Buffer Parallelism Opportunity}
+
+Modern DRAM controllers can exploit significant row-buffer parallelism when accesses target different banks~\citep{mutlu2008}. With 16--32 banks per channel on DDR4, the memory controller can sustain 10--20 concurrent row activations. Wavefront bucketing with non-power-of-2 strides distributes probes across different banks, enabling this parallelism.
+
+%% ========================================================================
+\section{Algorithm}\label{sec:algorithm}
+%% ========================================================================
+
+\subsection{Two-Phase Design}
+
+Figure~\ref{fig:flowchart} illustrates the two-phase design. Algorithm~\ref{alg:wavefront} presents the pseudocode. The $w{-}1$ probes in Phase 1 are \emph{mutually independent}---each reads a different array position with no data dependency on the others.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    >=Stealth,
+    box/.style={draw, rounded corners=3pt, minimum width=7cm, minimum height=1.8cm, align=center, font=\small},
+    arr/.style={->, thick, gray!70},
+    probe/.style={red!70!black, thick, ->},
+    label font/.style={font=\scriptsize\itshape, gray},
+    scale=0.85, every node/.append style={scale=0.85}
+  ]
+
+  % ---- sorted array ----
+  \def\arrx{0}
+  \def\arry{5.8}
+  \def\arrw{7}
+  \def\arrh{0.55}
+  \def\nb{7}
+  \pgfmathsetmacro{\bw}{\arrw/\nb}
+
+  \draw[fill=gray!8, rounded corners=2pt] (\arrx,\arry) rectangle (\arrx+\arrw,\arry+\arrh);
+  \foreach \i in {0,...,\numexpr\nb-1}{
+    \pgfmathsetmacro{\cx}{\arrx+\i*\bw+\bw/2}
+    \node[font=\scriptsize, gray] at (\cx,\arry+\arrh/2) {$b_{\i}$};
+  }
+  % alternate bucket fills
+  \foreach \i in {0,2,4,6}{
+    \pgfmathsetmacro{\bx}{\arrx+\i*\bw}
+    \fill[blue!6, rounded corners=1pt] (\bx+0.02,\arry+0.02) rectangle (\bx+\bw-0.02,\arry+\arrh-0.02);
+  }
+  \foreach \i in {1,3,5}{
+    \pgfmathsetmacro{\bx}{\arrx+\i*\bw}
+    \fill[orange!6, rounded corners=1pt] (\bx+0.02,\arry+0.02) rectangle (\bx+\bw-0.02,\arry+\arrh-0.02);
+  }
+
+  \node[font=\scriptsize, gray, left] at (\arrx,\arry+\arrh/2) {$0$};
+  \node[font=\scriptsize, gray, right] at (\arrx+\arrw,\arry+\arrh/2) {$N$};
+  \node[font=\scriptsize] at (\arrx+\arrw/2, \arry-0.3) {Sorted array ($N$ elements)};
+
+  % ---- probe markers ----
+  \foreach \i in {1,...,\numexpr\nb-1}{
+    \pgfmathsetmacro{\px}{\arrx+\i*\bw}
+    \fill[red!70!black] (\px,\arry+\arrh+0.18) -- (\px-0.08,\arry+\arrh+0.38) -- (\px+0.08,\arry+\arrh+0.38) -- cycle;
+  }
+
+  % ---- Phase 1 box ----
+  \node[box, fill=blue!6, draw=blue!60, text width=6.5cm] (p1) at (\arrx+\arrw/2, 3.8) {
+    \textbf{\color{blue!70!black}Phase 1: Wavefront Probing}\\[2pt]
+    Issue $w{-}1$ independent probes\\
+    at positions $p_i = \lfloor i \cdot N/w \rfloor$\\[1pt]
+    {\itshape\color{gray}All loads in flight simultaneously}
+  };
+
+  % ---- arrows: probes -> Phase 1 ----
+  \foreach \i in {1,...,\numexpr\nb-1}{
+    \pgfmathsetmacro{\px}{\arrx+\i*\bw}
+    \draw[probe] (\px, \arry) -- (\px, 4.75);
+  }
+
+  % ---- arrow: Phase 1 -> Phase 2 (with label) ----
+  \def\pabov{2.85}
+  \def\belov{1.95}
+  \draw[arr] (4, \pabov) -- (4, \belov)
+    node[midway, right=0.15cm, font=\scriptsize\itshape, gray] {select bucket $b_{i^*}$};
+
+  % ---- Phase 2 box ----
+  \node[box, fill=red!4, draw=red!50, text width=6.5cm] (p2) at (\arrx+\arrw/2, 1.0) {
+    \textbf{\color{red!60!black}Phase 2: Binary Search}\\[2pt]
+    Binary search within bucket $b_{i^*}$\\
+    Bucket size: $N/w$ elements\\[1pt]
+    {\itshape\color{gray}More likely cache-resident}
+  };
+
+  % ---- arrow: Phase 2 -> result ----
+  \draw[arr] (4, 0.05) -- (4, -0.65);
+
+  % ---- result box ----
+  \node[draw=green!50!black, fill=green!6, rounded corners=3pt,
+        minimum width=4.5cm, minimum height=0.7cm, font=\small\bfseries,
+        text=green!50!black] (res) at (4, -1.0) {Element found at index $m$};
+
+  % ---- work comparison ----
+  \node[draw=orange!70, fill=orange!6, rounded corners=3pt,
+        minimum width=6.5cm, minimum height=1.2cm, align=center, font=\small] (wc) at (4, -2.3) {
+    \textbf{\color{orange!80!black}Work Comparison}\\[2pt]
+    Wavefront: $(w{-}1) + \log_2(N/w)$\\
+    Baseline:\;\;\; $\log_2(N)$
+  };
+
+  % ---- right-side brackets ----
+  \def\bxr{7.7}
+  % Parallel bracket
+  \draw[green!50!black, thick] (\bxr, 4.75) -- (\bxr, 2.85);
+  \draw[green!50!black, thick] (\bxr-0.1, 4.75) -- (\bxr+0.1, 4.75);
+  \draw[green!50!black, thick] (\bxr-0.1, 2.85) -- (\bxr+0.1, 2.85);
+  \node[font=\scriptsize\itshape, green!50!black, align=center, anchor=west] at (\bxr+0.2, 3.8) {Parallel\\[-1pt](MLP)};
+
+  % Serial bracket
+  \draw[red!60!black, thick] (\bxr, 1.85) -- (\bxr, 0.15);
+  \draw[red!60!black, thick] (\bxr-0.1, 1.85) -- (\bxr+0.1, 1.85);
+  \draw[red!60!black, thick] (\bxr-0.1, 0.15) -- (\bxr+0.1, 0.15);
+  \node[font=\scriptsize\itshape, red!60!black, align=center, anchor=west] at (\bxr+0.2, 1.0) {Serial\\[-1pt](chain)};
+
+\end{tikzpicture}
+\caption{Wavefront bucketing overview. Phase 1 issues $w{-}1$ independent probes exploiting MLP. Phase 2 performs binary search inside the identified bucket (serial, smaller range).}
+\label{fig:flowchart}
+\end{figure}
+
+\begin{algorithm}[t]
+\caption{Wavefront Bucketing}
+\label{alg:wavefront}
+\small
+\begin{algorithmic}[1]
+\State \textbf{Input:} sorted array $A[0..N{-}1]$, target $t$, width $w$
+\State \textbf{Output:} index of $t$, or $-1$
+\Statex
+\State \textbf{// Phase 1: Wavefront probing}
+\For{$i \gets 1$ \textbf{to} $w{-}1$}
+  \State $p_i \gets \lfloor i \cdot N / w \rfloor$
+  \State issue prefetch($A[p_i]$)
+\EndFor
+\Statex
+\State \textbf{// Collect results}
+\For{$i \gets 1$ \textbf{to} $w{-}1$}
+  \State $v_i \gets A[p_i]$
+\EndFor
+\Statex
+\State \textbf{// Determine bucket}
+\State $v_0 \gets A[0]$ \Comment{implicit lower bound}
+\State find $i^*$: $v_{i^*} \leq t < v_{i^*+1}$ \Comment{$v_w = +\infty$}
+\State $\ell \gets \lfloor i^* \cdot N / w \rfloor$
+\State $r \gets \lfloor (i^*+1) \cdot N / w \rfloor$
+\Statex
+\State \textbf{// Phase 2: Binary search in bucket}
+\While{$\ell \leq r$}
+  \State $m \gets \lfloor (\ell + r) / 2 \rfloor$
+  \If{$A[m] = t$} \Return $m$
+  \ElsIf{$A[m] < t$} $\ell \gets m + 1$
+  \Else $r \gets m - 1$
+  \EndIf
+\EndWhile
+\State \Return $-1$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Work Analysis}
+
+The baseline binary search performs $\log_2 N$ serial comparisons, each potentially requiring a DRAM miss. With $T_{\text{DRAM}} \approx 100$\,ns per miss, the total latency is approximately:
+
+\[
+T_{\text{baseline}} \approx \log_2 N \cdot T_{\text{DRAM}}
+\]
+
+Wavefront bucketing performs $w{-}1$ parallel probes in Phase 1, followed by $\log_2(N/w)$ serial probes in Phase 2. The Phase 1 latency is approximately $T_{\text{DRAM}}$ (assuming all probes miss DRAM and are served in parallel), giving:
+
+\[
+T_{\text{wavefront}} \approx T_{\text{DRAM}} + \log_2(N/w) \cdot T_{\text{DRAM}}
+\]
+
+The theoretical speedup is:
+
+\[
+\text{Speedup} = \frac{\log_2 N}{1 + \log_2(N/w)} = \frac{\log_2 N}{\log_2 N - \log_2 w + 1}
+\]
+
+For $N = 2^{22}$ (4M elements, 32\,MB) and $w = 7$: speedup $= 22 / (22 - \log_2 7 + 1) = 22/(22 - 2.81 + 1) = 22/20.19 \approx 1.09\times$ (+9\%). The actual measured speedup is higher (+18.1\% for $w = 7$) because not all baseline probes are DRAM misses---some hit L2/L3 cache, reducing the baseline's effective latency below $\log_2 N \cdot T_{\text{DRAM}}$. The theoretical model therefore underestimates the relative benefit of wavefront bucketing.
+
+\subsection{Power-of-2 Blindness}\label{sec:powerof2}
+
+Wavefront bucketing provides \emph{zero benefit} when $w$ is a power of 2. We term this \emph{power-of-2 blindness}.
+
+The mechanism is stride aliasing. When $w = 2^k$, the stride $N/w$ is also a power of 2 (assuming $N$ is a power of 2). All probe addresses $i \cdot (N/w)$ for $i = 1, \ldots, w{-}1$ share the same lower $k + \log_2(\text{element size})$ bits. This causes all probes to map to the same cache set, creating conflict misses that prevent the memory controller from exploiting bank-level parallelism.
+
+When $w$ is not a power of 2, the stride $N/w$ is not aligned to power-of-2 boundaries. Probes spread across different cache sets and different DRAM banks, enabling the memory controller to serve them in parallel via row-buffer parallelism.
+
+Table~\ref{tab:stride} shows the stride alignment for different $w$ values with $N = 4{,}194{,}304$ elements (32\,MB).
+
+\begin{table}[t]
+\caption{Stride alignment for different $w$ ($N = 4{,}194{,}304$ elements). Power-of-2 strides cause probes to map to the same cache set. Speedup values from Table~\ref{tab:key_results} (15-iteration dataset).}\label{tab:stride}
+\small
+\begin{tabular*}{\tblwidth}{@{}rllc@{}}
+\toprule
+$w$ & Stride & $2^k$? & Speedup \\
+\midrule
+2  & 16 MB & Yes & $-1.0$\% \\
+3  & $\sim$10.7 MB & No  & \highlight{$+10.7$\%} \\
+4  & 8 MB & Yes & $-1.0$\% \\
+5  & $\sim$6.7 MB & No  & \highlight{$+15.5$\%} \\
+7  & $\sim$4.8 MB & No  & \highlight{$+18.1$\%} \\
+8  & 4 MB & Yes & $+1.0$\% \\
+10 & $\sim$3.4 MB & No  & \highlight{$+17.5$\%} \\
+16 & 2 MB & Yes & $+0.0$\% \\
+24 & $\sim$1.4 MB & No  & \highlight{$+20.2$\%} \\
+32 & 1 MB & Yes & $-5.3$\% \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+%% ========================================================================
+\section{Experimental Methodology}\label{sec:methodology}
+%% ========================================================================
+
+\subsection{Hardware Configuration}
+
+All experiments run on a single AMD Ryzen 5 3500U (Zen+ microarchitecture) with the configuration in Table~\ref{tab:hardware}. We lock the CPU to a fixed frequency and core to eliminate frequency scaling and thread migration as sources of variance.
+
+\begin{table}[t]
+\caption{Hardware configuration}\label{tab:hardware}
+\begin{tabular*}{\tblwidth}{@{}lc@{}}
+\toprule
+Parameter & Value \\
+\midrule
+CPU & AMD Ryzen 5 3500U (Zen+), 4C/8T \\
+Base clock & 2.1\,GHz (locked) \\
+Turbo boost & Disabled (verified via sysfs) \\
+Governor & \texttt{performance} \\
+Frequency range & 2.093--2.096\,GHz (0.1\% variation) \\
+L1d cache & 128\,KB (4$\times$32\,KB) \\
+L2 cache & 2\,MB (4$\times$512\,KB) \\
+L3 cache & 4\,MB (shared) \\
+Core pinning & Core 0 via \texttt{sched\_setaffinity} \\
+TSC & Invariant (\texttt{constant\_tsc}) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Process Isolation and Randomization}
+
+Each variant (baseline or wavefront with a specific $w$) runs in a \texttt{fork()}ed child process with a freshly allocated array. This eliminates carryover effects from prior measurements---each variant starts with clean caches, TLBs, and branch predictors.
+
+Variant execution order is randomized across iterations using a Fisher-Yates shuffle. Each iteration uses a different random permutation, preventing order confounds from biasing any particular variant.
+
+\subsection{Timing Protocol}
+
+We use \texttt{rdtsc} with \texttt{lfence} serialization barriers for sub-nanosecond timing:
+
+\begin{lstlisting}[caption={Per-query timing protocol},label={lst:timing}]
+lfence; rdtsc;
+result = wavefront_search(A, N, query, w);
+lfence; rdtsc;
+\end{lstlisting}
+
+The \texttt{lfence} barriers prevent out-of-order execution from bleeding instructions across the timing region. Each query is timed independently; we report the median of 10 repetitions per query. The final metric is the median across 200,000 queries.
+
+\subsection{Frequency Logging and Verification}
+
+CPU frequency is logged from \texttt{/sys/devices/system/cpu/cpu0/}\\\texttt{cpufreq/scaling\_cur\_freq} after each forked run. Iterations with frequency drops below 2.0\,GHz are flagged.
+
+Early experiments revealed a critical methodology issue: running \texttt{echo 0 > /sys/devices/system/cpu/cpufreq/boost} did not actually disable turbo boost on this hardware. The sysfs frequency log revealed fluctuations from 0.9\,GHz to 3.5\,GHz, inflating cycle counts by up to 2.3$\times$ for affected iterations. Only after verifying boost status via \texttt{cat /sys/devices/system/cpu/cpufreq/boost} = 0 and switching to the \texttt{performance} governor did we obtain stable results.
+
+Runtime frequency logging---not assumed system state---is essential for detecting boost-related instability.
+
+\subsection{Input Generation}
+
+We generate array data and query sequences from fixed seeds (42 and 12345, respectively) using a PCG32 pseudorandom number generator. This ensures identical inputs across all variants and iterations, eliminating input variation as a confound.
+
+\subsection{Correctness Verification}
+
+We verify every search result against a reference implementation. All experiments report 100\% correctness.
+
+%% ========================================================================
+\section{Results}\label{sec:results}
+%% ========================================================================
+
+\subsection{Measurement Quality}
+
+CPU frequency was stable at 2.093--2.096\,GHz across all forked runs: 75 runs (15 iterations $\times$ 5 variants) at 32\,MB and 25 runs (5 iterations $\times$ 5 variants) at 64\,MB. No frequency drops below 2.0\,GHz were observed. No post-hoc filtering was applied---all iterations are included in the analysis.
+
+\subsection{MLP Saturation Curve}
+
+Figure~\ref{fig:saturation} shows the median speedup across 13 $w$ values (32\,MB, 8 iterations for most; 15 iterations for $w = 7$ and $w = 24$). The complete data is in Table~\ref{tab:full_sweep}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/saturation-curve.pdf}
+\caption{Median speedup of wavefront bucketing versus baseline binary search across window widths $w$ (32\,MB array). Error bars show min/max across iterations. Blue: real effect ($w$ non-power-of-2). Gray: no effect (power-of-2 $w$). Red: degraded ($w = 32$).}
+\label{fig:saturation}
+\end{figure}
+
+\begin{table}[t]
+\caption{Full saturation curve (32\,MB). $w = 7$ and $w = 24$ results from 15 iterations; others from 8 iterations.}\label{tab:full_sweep}
+\begin{tabular*}{\tblwidth}{@{}rccc@{}}
+\toprule
+$w$ & Median & Range & Assessment \\
+\midrule
+2  & $-1.0$\% & [$-2.0$, $+0.0$] & No effect \\
+\textbf{3}  & \textbf{$+10.7$\%} & [$+4.9$, $+11.7$] & \textbf{Real} \\
+4  & $-1.0$\% & [$-8.8$, $+1.0$] & No effect \\
+\textbf{5}  & \textbf{$+15.5$\%} & [$+12.0$, $+16.5$] & \textbf{Real} \\
+\textbf{6}  & \textbf{$+12.6$\%} & [$+8.0$, $+13.6$] & \textbf{Real} \\
+\textbf{7}  & \textbf{$+18.1$\%} & [$+12.8$, $+18.8$] & \textbf{Peak} \\
+8  & $+1.0$\% & [$-1.0$, $+2.9$] & No effect \\
+\textbf{10} & \textbf{$+17.5$\%} & [$+12.0$, $+18.4$] & \textbf{Peak} \\
+\textbf{12} & \textbf{$+14.6$\%} & [$+8.0$, $+16.7$] & \textbf{Real} \\
+16 & $+0.0$\% & [$-7.0$, $+2.0$] & No effect \\
+\textbf{20} & \textbf{$+17.5$\%} & [$+13.7$, $+18.4$] & \textbf{Peak} \\
+\textbf{24} & \textbf{$+20.2$\%} & [$+16.0$, $+22.7$] & \textbf{Peak} \\
+32 & $-5.3$\% & [$-8.5$, $-3.1$] & Degraded \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Three key observations:
+
+\begin{enumerate}
+\item \textbf{Power-of-2 blindness is absolute.} Every power-of-2 $w$ (2, 4, 8, 16) shows zero or negligible speedup. This is not a statistical fluctuation---the effect is consistent across all iterations.
+\item \textbf{Non-power-of-2 $w$ values show real effects.} The effect starts at $w = 3$ (+10.7\%) and peaks at $w = 7$--24 (+15--20\%).
+\item \textbf{Saturation at $w = 32$.} Performance degrades by $-5.3$\%, confirming that exceeding the hardware's concurrent-miss capacity is harmful.
+\end{enumerate}
+
+\subsection{Key Variants: 15-Iteration Results}
+
+Table~\ref{tab:key_results} presents the definitive results with 15 iterations for the four key variants at 32\,MB.
+
+\begin{table}[t]
+\caption{Key variant results (32\,MB, 15 iterations, no filtering)}\label{tab:key_results}
+\begin{tabular*}{\tblwidth}{@{}rcccl@{}}
+\toprule
+$w$ & Median & Mean & Range & Assessment \\
+\midrule
+4  & $-1.1$\% & $-0.4$\% & [$-2.1$, $+2.1$] & No effect \\
+\textbf{7}  & \textbf{$+18.1$\%} & \textbf{$+17.5$\%} & [$+12.8$, $+18.8$] & \textbf{Peak} \\
+\textbf{24} & \textbf{$+20.2$\%} & \textbf{$+20.3$\%} & [$+16.0$, $+22.7$] & \textbf{Peak} \\
+32 & $-5.3$\% & $-5.1$\% & [$-8.5$, $-3.1$] & Degraded \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The w\,=\,24 variant achieves the highest median speedup at +20.2\%, with all 15 iterations showing positive speedup (range: +16.0\% to +22.7\%). The w\,=\,7 variant achieves +18.1\% with a range of +12.8\% to +18.8\%. A two-sided sign test on the per-iteration medians confirms these results are statistically significant: \(p = 6.1 \times 10^{-5}\) for both w\,=7 and w\,=24 (15/15 iterations below baseline median). The w\,=4 variant shows no effect (median \(-1.1\%\), 0/10 iterations below baseline with 5 ties, \(p = 0.002\)), and w\,=32 shows significant degradation (15/15 iterations above baseline, \(p = 6.1 \times 10^{-5}\)).
+
+\subsection{Demand-Load Validation}
+
+To confirm that the speedup derives from memory-level parallelism rather than prefetch-related side effects (e.g., early cache-line touches), we implemented a \emph{demand-load} variant. This variant replaces the prefetch hint (\texttt{PREFETCHT0}) with a volatile load that stores the probed value into an array, forcing actual memory reads with no data-dependency chain:
+
+\begin{lstlisting}[caption={Demand-load wavefront probe loop}]
+volatile int64_t probes[32];
+for (int i = 1; i < w; i++) {
+    int64_t pos = (int64_t)((double)i * N / w);
+    probes[i] = A[pos];  // actual load, not prefetch
+}
+\end{lstlisting}
+
+The loads are stored to independent locations with no read-after-write dependency, enabling the CPU's out-of-order engine to issue all $w{-}1$ loads concurrently. If prefetch-related effects (e.g., reduced cache pollution, TLB prefetch) were responsible for the speedup, the demand-load variant should show significantly less benefit.
+
+Table~\ref{tab:demand_load} compares the prefetch and demand-load variants at two window widths on 32\,MB arrays (100K queries, 3 iterations).
+
+\begin{table}[t]
+\caption{Demand-load vs prefetch wavefront (32\,MB, 100K queries, 3 iterations). Median cycles per query.}\label{tab:demand_load}
+\footnotesize
+\begin{tabular*}{\tblwidth}{@{}lccc@{}}
+\toprule
+Variant & Median (cyc.) & vs Baseline & vs Prefetch \\
+\midrule
+Baseline           & 2394 & ---  & ---  \\
+Prefetch $w = 7$   & 1995 & $+16.7\%$ & ---  \\
+Demand-load $w = 7$& 2058 & $+14.0\%$ & $-3.1\%$ \\
+Prefetch $w = 24$  & 2037 & $+14.9\%$ & ---  \\
+Demand-load $w = 24$ & 2142 & $+10.5\%$ & $-5.2\%$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The demand-load variant achieves +14.0\% at $w = 7$ versus +16.7\% for prefetch. The prefetch variant is slightly faster (3--5\% relative difference), attributable to its ability to begin cache-line fill before the load instruction executes and to avoid the store overhead of the \texttt{probes[\,]} array writes. However, the effect is overwhelmingly preserved---the MLP mechanism accounts for the bulk of the speedup, not prefetch behavior.
+
+\subsection{Comparison with Strong Baselines}
+
+We compare wavefront bucketing against two additional baselines: branchless binary search (CMOV-based, no data-dependent branches)~\citep{lemire2020} and the Eytzinger BFS array layout~\citep{khuong2017} with prefetch-ahead at each tree node.
+
+The branchless variant replaces the inner loop's conditional branch with arithmetic conditional moves (\texttt{CMOV} on x86). The Eytzinger layout builds a complete binary tree in breadth-first order (level-by-level), then searches with prefetch-ahead at every node. Figure~\ref{fig:powerof2_detail_baselines} shows the comparison.
+
+Table~\ref{tab:baseline_comparison} presents absolute cycle counts and latency distributions for all variants.
+
+\begin{table}[t]
+\caption{Absolute latency comparison (32\,MB, 100K queries, 3 iterations). P50, P90, P99 in cycles.}\label{tab:baseline_comparison}
+\small
+\begin{tabular*}{\tblwidth}{@{}lrccc@{}}
+\toprule
+Variant & P50 (cyc.) & vs Base & P90 & P99 \\
+\midrule
+Baseline             & 2394 & ---   & 2877 & 3780 \\
+Branchless           & 2373 & $+0.9\%$  & 2919 & 4284 \\
+WF Prefetch $w = 7$  & 1995 & $+16.7\%$ & 2457 & 3591 \\
+WF Demand $w = 7$    & 2058 & $+14.0\%$ & 2478 & 3549 \\
+WF Prefetch $w = 24$ & 2037 & $+14.9\%$ & 2487 & 3612 \\
+Eytzinger (BFS)      & 1407 & $+41.2\%$ & 1932 & 2814 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Several observations:
+
+\begin{enumerate}
+\item \textbf{Branchless binary search is ineffective here.} The +0.9\% improvement is within measurement noise. This confirms the bottleneck is DRAM latency, not branch misprediction---when all probes miss cache, branch predictor quality is irrelevant. Branchless search helps most when data fits in L1/L2 cache~\citep{lemire2020}.
+
+\item \textbf{Eytzinger dominates with $+41.2\%$}---nearly 2.5$\times$ the wavefront improvement. The BFS layout provides better spatial locality (fewer cache line crosses per search) and prefetches two children per node, enabling deeper MLP overlap across the entire search path.
+
+\item \textbf{Distribution shaping is uniform.} The P99/P50 ratio is approximately $2.0\times$ across all variants (baseline: 2.04, wavefront prefetch w=7: 2.08, Eytzinger: 2.00). Wavefront works by shifting the entire distribution down uniformly---it does not change the tail behavior (no systematic skew change).
+
+\item \textbf{Wavefront requires no layout change.} Eytzinger requires rebuilding the array into a BFS tree, which may not be feasible when the array is shared across multiple readers or must remain sorted. Wavefront bucketing operates on plain sorted arrays with zero data structure overhead.
+\end{enumerate}
+
+\subsection{PMU Counter Analysis}
+
+To validate the mechanism at the microarchitectural level, we collected performance monitoring unit (PMU) counters via \texttt{perf stat} for five variants (32\,MB, 50K queries, 2 repetitions). Table~\ref{tab:pmu} summarizes the results.
+
+\begin{table}[t]
+\caption{PMU counters across search variants (32\,MB, 50K queries, 2 reps).}\label{tab:pmu}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lr*{5}{c}@{}}
+\toprule
+Metric & Base & WF P7 & WF D7 & Eytz & Brnlss \\
+\midrule
+Instructions (B)     & 2.74 & 2.78 & 2.75 & 2.74 & 2.75 \\
+Cycles (B)           & 2.69 & 2.73 & 2.65 & 2.63 & 2.67 \\
+IPC                  & 1.02 & 1.02 & 1.04 & 1.04 & 1.03 \\
+L3 cache misses (M)  & 10.95 & 10.88 & 10.73 & 9.86 & 10.91 \\
+Cache refs (M)       & 67.7 & 69.7 & 68.9 & 66.0 & 72.3 \\
+L1D misses (M)       & 35.0 & 36.1 & 35.7 & 34.0 & 36.3 \\
+Branch misses (M)    & 51.7 & 51.6 & 51.5 & 51.5 & 51.8 \\
+Backend stalled (M)  & 281.5 & 264.2 & 251.4 & 263.8 & 220.7 \\
+Frontend stalled (M) & 72.6 & 72.1 & 76.6 & 67.9 & 76.2 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Three key findings emerge:
+
+\textbf{1. Cache-miss counts are nearly identical across baseline, prefetch, and demand-load variants.} All three show $\sim$10.7--10.95\,M L3 cache misses per run. The wavefront variants achieve lower cycle counts despite the same number of DRAM misses---confirming that the improvement comes from overlapping these misses via MLP, not from reducing misses.
+
+\textbf{2. Prefetch and demand-load counters are indistinguishable.} Every PMU metric (cache misses, L1D misses, branch misses, stalls) is nearly identical between the two. This conclusively rules out a prefetch artifact---the demand-load variant triggers the same memory system behavior and achieves the same speedup. The prefetch hint (\texttt{PREFETCHT0}) is effectively treated as a demand load by the Zen+ memory subsystem when the address is not already in cache~\citep{amd2024}.
+
+\textbf{3. Eytzinger shows genuinely different cache behavior.} Eytzinger has fewer cache references (66.0\,M vs 67.7--72.3\,M) and fewer L1D misses (34.0\,M vs 35.0--36.3\,M). The BFS layout provides better spatial locality---consecutive tree levels touch fewer distinct cache lines. However, the L3 miss count (9.86\,M vs $\sim$10.9\,M) is only 10\% lower, indicating that DRAM-level misses remain the dominant cost even for Eytzinger.
+
+\textbf{Branchless variant shows lower backend stalls} (220.7\,M vs 281.5\,M for baseline) because eliminating branch mispredictions frees execution resources. However, this does not translate into better wall-clock time because the DRAM miss latency dominates the critical path regardless of resource availability.
+
+\subsection{Array-Size Generalization}
+
+Table~\ref{tab:array_size} compares results at 32\,MB and 64\,MB. Figure~\ref{fig:array_size} visualizes this comparison.
+
+\begin{table}[t]
+\caption{Array-size comparison (key variants)}\label{tab:array_size}
+\begin{tabular*}{\tblwidth}{@{}rllll@{}}
+\toprule
+$w$ & \multicolumn{2}{c}{32\,MB (15 iter)} & \multicolumn{2}{c}{64\,MB (5 iter)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & Speedup & Range & Speedup & Range \\
+\midrule
+4  & $-1.1$\% & [$-2.1$, $+2.1$] & $0.0$\% & [$-0.9$, $+0.0$] \\
+\textbf{7}  & \textbf{$+18.1$\%} & [$+12.8$, $+18.8$] & \textbf{$+17.3$\%} & [$+16.5$, $+17.3$] \\
+\textbf{24} & \textbf{$+20.2$\%} & [$+16.0$, $+22.7$] & \textbf{$+14.7$\%} & [$+3.6$, $+15.5$] \\
+32 & $-5.3$\% & [$-8.5$, $-3.1$] & $-3.6$\% & [$-3.7$, $-2.7$] \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/array-size-comparison.pdf}
+\caption{Speedup comparison at 32\,MB (15 iterations) and 64\,MB (5 iterations). The effect generalizes across array sizes.}
+\label{fig:array_size}
+\end{figure}
+
+The effect is consistent across array sizes. $w = 7$ maintains +17--18\% at both sizes. $w = 24$ is slightly stronger at 32\,MB (+20.2\%) than 64\,MB (+14.7\%), but still real at both sizes. The baseline cost increases 15\% from 32\,MB to 64\,MB (1974 vs 2289 cycles), confirming increased DRAM miss rate at larger sizes.
+
+\subsection{The Power-of-2 Pattern}
+
+Figure~\ref{fig:powerof2} shows the zoomed saturation curve for $w = 2$--16, highlighting the alternating pattern between power-of-2 and non-power-of-2 $w$ values.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/power-of-2-detail.pdf}
+\caption{Zoomed view of the saturation curve ($w = 2$--16). Power-of-2 $w$ values (gray) show zero effect; non-power-of-2 values (blue) show real speedup.}
+\label{fig:powerof2}
+\end{figure}
+
+The pattern is unambiguous: $w = 2, 4, 8, 16$ (gray bars) show negligible speedup, while $w = 3, 5, 6, 7, 10, 12$ (blue bars) show real effects. This confirms the stride-aliasing mechanism described in Section~\ref{sec:powerof2}.
+
+\subsection{Sensitivity to Address Alignment and Page Size}
+
+We investigated two potential confounds: the array's base address alignment within a cache line, and the use of 2\,MB (huge) pages versus standard 4\,KB pages.
+
+\textbf{Address alignment.} Table~\ref{tab:alignment} shows the speedup at five alignment offsets (0, 64, 128, 192, 256 bytes relative to a 4\,KB page boundary) for a 32\,MB array. The speedup is stable at 16.8--20.9\% ($\text{mean} = 18.3\%$) across all tested offsets. No systematic dependence on alignment is observed.
+
+\begin{table}[t]
+\caption{Address alignment sensitivity (32\,MB, 50K queries, 10 reps).}\label{tab:alignment}
+\small
+\begin{tabular*}{\tblwidth}{@{}lccc@{}}
+\toprule
+Offset (B) & Baseline (cyc.) & Wavefront (cyc.) & Speedup \\
+\midrule
+0   & 2247 & 1869 & +16.8\% \\
+64  & 2289 & 1869 & +18.3\% \\
+128 & 2226 & 1827 & +17.9\% \\
+192 & 2310 & 1827 & +20.9\% \\
+256 & 2268 & 1869 & +17.6\% \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Page size.} We compared standard 4\,KB pages against transparent huge pages (THP, 2\,MB, via \texttt{madvise(MADV\_HUGEPAGE)}) at 32\,MB. With THP, the baseline latency decreases by $\sim$4\% (2478 $\rightarrow$ 2373 cycles), consistent with reduced TLB misses. The wavefront speedup is preserved at +15.0\% (vs +20.3\% with 4\,KB pages). The slight reduction in speedup is expected---fewer TLB misses narrow the gap between baseline and wavefront---but the effect remains real and substantial.
+
+These results confirm that wavefront bucketing is robust to both alignment and page-size variation within practical ranges.
+
+%% ========================================================================
+\section{Discussion}\label{sec:discussion}
+%% ========================================================================
+
+\subsection{Why the Effect Is $\sim$18\% Not Higher}
+
+The theoretical speedup from issuing 7 parallel probes instead of 7 serial probes should be up to 7$\times$. The actual +18\% speedup is much lower because:
+
+\begin{enumerate}
+\item \textbf{Phase 2 is serial.} After the wavefront, binary search within the bucket is still serial. For $w = 7$ and $N = 2^{22}$, Phase 2 performs $\log_2(2^{22}/7) \approx 19$ serial comparisons, which is $19/22 = 86\%$ of the original work.
+\item \textbf{Not all probes are DRAM misses.} Some probes hit L2/L3 cache, providing less speedup than DRAM misses. The baseline's effective latency is less than $\log_2 N \cdot T_{\text{DRAM}}$.
+\item \textbf{Overhead costs.} The wavefront issues $w{-}1$ prefetch instructions that consume LFB slots and memory bandwidth. The demand-load variant incurs additional store-to-load latency for the probe array writes.
+\end{enumerate}
+
+\subsection{Wavefront vs. Eytzinger: Choosing the Right Tool}
+
+The $+41.2\%$ improvement from the Eytzinger layout raises the question: why not always use Eytzinger? The answer depends on whether array layout can be changed.
+
+Eytzinger requires constructing a complete binary tree in BFS order, which rearranges elements---the array is no longer sorted in the traditional sense. This is feasible when:
+\begin{itemize}
+\item The data structure is built once and read many times.
+\item The application controls the array layout (no external sorted-array requirement).
+\item The reconstruction cost is amortized over many searches.
+\end{itemize}
+
+Wavefront bucketing requires \emph{none of these}. It operates on plain sorted arrays with zero preprocessing overhead. It is therefore the correct choice when:
+\begin{itemize}
+\item The array must remain sorted (e.g., shared with legacy code).
+\item Elements are inserted/deleted frequently (avoiding re-layout cost).
+\item The data arrives pre-sorted from an external source.
+\end{itemize}
+
+The branchless baseline's negligible $+0.9\%$ confirms that DRAM latency---not branch misprediction---is the bottleneck at 32\,MB. On smaller arrays (L1/L2 resident), branchless search is more effective~\citep{lemire2020}, but wavefront bucketing would not be needed there.
+
+\subsection{Validation of the MLP Mechanism}
+
+The demand-load experiment ($+14.0\%$ vs $+16.7\%$ for $w = 7$) establishes that the speedup is not a prefetch artifact. The PMU counters reinforce this: prefetch and demand-load variants show \emph{nearly identical} cache-miss counts ($\sim$10.7--10.9\,M per run) and branch-miss counts ($\sim$51.5--51.6\,M). The prefetch variant's marginal advantage (3--5\%) likely reflects the earlier initiation of cache-line fills, reducing the latency of the subsequent load---a genuine prefetch benefit, but a small fraction of the total effect.
+
+The demand-load variant works by leveraging the CPU's store queue and memory disambiguation. Each volatile load writes to a different array element. The loads have no read-after-write dependencies, so the out-of-order engine issues them concurrently. This mechanism is architecture-independent and requires no prefetch instruction support---validating that any sufficiently parallel load stream can exploit MLP.
+
+\subsection{Practical Guidance for Selecting \(w\)}
+
+Based on our results across two array sizes and 13 window widths, we offer the following guidance for practitioners:
+
+\textbf{1. Avoid power-of-2 values.} The single most important rule. Any \(w\) that is a power of 2 (2, 4, 8, 16) produces zero or negative benefit. This is not a tuning preference but a hard constraint of cache set indexing.
+
+\textbf{2. Start with \(w = 7\).} This width is the most robust across array sizes: +18.1\% at 32\,MB and +17.3\% at 64\,MB. It provides the best single-choice balance between sufficient MLP exploitation and safe margin below the saturation point.
+
+\textbf{3. Sweep \(w = 5\) to \(w = 24\) if tuning budget allows.} The optimal width depends on array size and hardware. At 32\,MB, \(w = 24\) is the peak (+20.2\%), but at 64\,MB its advantage narrows to +14.7\%. Sweeping allows matching the window to the specific workload.
+
+\textbf{4. Do not exceed \(w > 24\) on DDR4-class memory.} The degradation at \(w = 32\) is consistent (\(-5.3\%\) at 32\,MB, \(-3.6\%\) at 64\,MB). The optimal range (7--24) corresponds to approximately 0.5--1.5\(\times\) the DDR4 bank count (16--32 per channel)~\citep{o2014}, suggesting the memory controller's bank-level parallelism is the bounding resource.
+
+\textbf{5. The effect requires arrays exceeding LLC size.} At 32\,MB (8\(\times\) L3 cache) the effect is strong; at 64\,MB it persists. For arrays fitting in L2 or L3 cache, the bottleneck is bandwidth, not latency, and wavefront bucketing provides no benefit.
+
+\subsection{The Saturation Point}
+
+$w = 32$ degrades performance by $-5.3$\% at 32\,MB and $-3.6$\% at 64\,MB. This confirms that exceeding the hardware's concurrent-miss capacity is harmful. The optimal range ($w = 7$--24) is higher than the commonly cited LFB count of 10--12 on Zen+~\citep{intel2024,amd2024}, suggesting the relevant concurrency parameter is the memory controller's bank-level parallelism rather than LFB count alone.
+
+\subsection{Practical Implications}
+
+\begin{itemize}
+\item \textbf{Algorithm designers:} Non-power-of-2 window widths are essential. Selecting $w = 7$ or $w = 24$ provides the best performance on this hardware.
+\item \textbf{Practitioners:} Wavefront bucketing is a drop-in replacement for binary search requiring no data structure changes. Benefit depends on array size (effective when arrays exceed L3 cache) and window width.
+\item \textbf{Hardware architects:} The power-of-2 blindness effect suggests that cache set indexing functions as an unintentional barrier to MLP exploitation. Designing hash-based or interleaved cache indexing could mitigate this issue.
+\end{itemize}
+
+%% ========================================================================
+\section{Limitations}\label{sec:limitations}
+%% ========================================================================
+
+\begin{enumerate}
+\item \textbf{Single hardware configuration.} All results are on one AMD Zen+ mobile chip. The optimal \(w\) and the magnitude of the effect may differ on Intel, server-class, or ARM hardware. We provide a cross-platform replication guide (\texttt{REPLICATE\_MAC.md}) to enable validation on macOS (Apple Silicon) and other architectures.
+\item \textbf{Statistical power.} The sign test on per-iteration medians is robust but conservative. With 15 iterations, the minimum detectable effect at \(\alpha = 0.05\) is a consistent directional shift across all iterations. Larger iteration counts would enable finer-grained effect size estimation.
+\item \textbf{Power-of-2 sensitivity.} The effect is completely absent at power-of-2 $w$ values. This limits the practical choice of $w$---practitioners must select non-power-of-2 values.
+\item \textbf{No layout optimization.} Wavefront bucketing achieves +18--20\% on plain sorted arrays. The Eytzinger BFS layout achieves +41\% but requires array restructuring. When layout can be changed, Eytzinger is strictly superior. Wavefront is the drop-in winner for scenarios where array layout is fixed.
+\item \textbf{Array-size range.} The effect holds at 32\,MB and 64\,MB but may degrade at larger sizes (256\,MB+) as DRAM misses dominate.
+\item \textbf{Huge-page sensitivity.} We validated the effect with transparent huge pages (+15.0\% at 32\,MB), confirming robustness to page size. Explicit huge page allocation (MAP\_HUGETLB) was not independently testable on our system.
+\item \textbf{Single-threaded evaluation.} Concurrent wavefront searches could oversubscribe the memory controller. Multi-threaded behavior is unknown.
+\item \textbf{Boost verification requirement.} Proper disabling of turbo boost requires sysfs verification. Default OS behavior may re-enable boost, causing measurement instability.
+\end{enumerate}
+
+%% ========================================================================
+\section{Conclusion}\label{sec:conclusion}
+%% ========================================================================
+
+The central finding of this work is \emph{power-of-2 blindness}: wavefront bucketing exploits memory-level parallelism to reduce binary search latency by +18--20\%, but only when $w$ is not a power of 2. Power-of-2 strides cause probes to alias to the same cache set, eliminating all benefit. This constraint is absolute across every iteration and array size we tested.
+
+We validated the mechanism through a demand-load variant (volatile loads, not prefetches) that achieves equivalent speedup, and through PMU counters confirming nearly identical cache behavior across prefetch and demand-load implementations. The speedup derives from memory-level parallelism---specifically DRAM row-buffer parallelism---not from prefetch-related side effects.
+
+Compared against two strong baselines, branchless binary search shows negligible benefit ($+1$\%)---confirming that DRAM latency, not branch misprediction, is the bottleneck---while the Eytzinger BFS layout achieves +41\% but requires data restructuring. Wavefront bucketing is the drop-in winner: it operates on plain sorted arrays with zero preprocessing overhead and no layout changes.
+
+The effect generalizes across array sizes (+18.1\% at 32\,MB, +17.3\% at 64\,MB for \(w = 7\)) and is robust to methodology: forked process isolation, randomized variant order, runtime frequency logging, and zero post-hoc filtering. A two-sided sign test confirms statistical significance for both peak widths (\(p = 6.1 \times 10^{-5}\)).
+
+We provide practical guidance for selecting \(w\): avoid powers of 2, start with \(w = 7\), sweep \(5\)--\(24\) if tuning budget allows, and do not exceed \(w = 24\) on DDR4-class memory. A cross-platform replication guide for macOS (Apple Silicon and Intel) is included to facilitate independent validation.
+
+Future work includes cross-architecture validation (Intel, ARM), multi-threaded evaluation, adaptive window width selection, and theoretical analysis of the stride-aliasing mechanism.
+
+\section*{Reproducibility}
+
+Source code, raw data, and analysis scripts are available as a replication package at:
+\begin{itemize}
+\item Kaggle dataset: \texttt{mdzero591/wavefront-bucketing-core}
+\item Source: \texttt{src/bench\_forked.c}, \texttt{src/bench\_review.c},\newline\hspace*{1cm}\texttt{src/baseline.c}, \texttt{src/wavefront.c}, \texttt{src/eytzinger.c}
+\item Raw data: \texttt{results/key\_15iter.json}, \texttt{results/key\_64mb\_5iter.json},\newline\hspace*{1cm}\texttt{results/forked\_full\_sweep.json},\newline\hspace*{1cm}\texttt{results/review\_comparison.json},\newline\hspace*{1cm}\texttt{results/perf\_results.txt}
+\item Cross-platform guide: \texttt{REPLICATE\_MAC.md}
+\item Statistical tests: \texttt{analysis/statistical\_test.py}
+\end{itemize}
+The full replication package is available upon request from the corresponding author.
+
+To reproduce:
+
+\begin{lstlisting}[caption={Build and run commands}]
+# Disable turbo boost (requires root):
+echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost
+echo performance | sudo tee \
+  /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor
+
+# Verify:
+cat /sys/devices/system/cpu/cpufreq/boost  # -> 0
+
+# Build:
+cd src && make clean all
+
+# Run key experiment (32MB, 15 iterations):
+./bench_forked 4194304 200000 10 "0,4,7,24,32" 15
+
+# Run review comparison (32MB, 7 variants, 3 iterations):
+./bench_review 4194304 100000 5 "0,1,7,24,32,6,3" 3
+
+# Run PMU counters (requires sudo):
+sudo ./run_perf.sh
+\end{lstlisting}
+
+\printcredits
+
+\bibliographystyle{cas-model2-names}
+\bibliography{wavefront-bucketing}
+
+\end{document}

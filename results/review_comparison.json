@@ -1,0 +1,23 @@
+[
+ {"iter": 0, "variant": "baseline", "w": 0, "p50_cyc": 2394, "p90_cyc": 3402, "p99_cyc": 4893, "mean_cyc": 2527, "stddev_cyc": 2147, "n_samples": 500000},
+ {"iter": 0, "variant": "eytzinger", "w": 0, "p50_cyc": 1260, "p90_cyc": 1701, "p99_cyc": 2436, "mean_cyc": 1340, "stddev_cyc": 1428, "n_samples": 500000},
+ {"iter": 0, "variant": "wav_prefetch_7", "w": 7, "p50_cyc": 1974, "p90_cyc": 2835, "p99_cyc": 4053, "mean_cyc": 2105, "stddev_cyc": 1977, "n_samples": 500000},
+ {"iter": 0, "variant": "wav_demand_24", "w": 24, "p50_cyc": 2142, "p90_cyc": 3045, "p99_cyc": 4305, "mean_cyc": 2303, "stddev_cyc": 5011, "n_samples": 500000},
+ {"iter": 0, "variant": "wav_demand_7", "w": 7, "p50_cyc": 2016, "p90_cyc": 2877, "p99_cyc": 4074, "mean_cyc": 2136, "stddev_cyc": 2310, "n_samples": 500000},
+ {"iter": 0, "variant": "branchless", "w": 0, "p50_cyc": 2373, "p90_cyc": 3339, "p99_cyc": 4746, "mean_cyc": 2509, "stddev_cyc": 2227, "n_samples": 500000},
+ {"iter": 0, "variant": "wav_prefetch_24", "w": 24, "p50_cyc": 2037, "p90_cyc": 2961, "p99_cyc": 4305, "mean_cyc": 2249, "stddev_cyc": 6715, "n_samples": 500000},
+ {"iter": 1, "variant": "wav_demand_24", "w": 24, "p50_cyc": 1932, "p90_cyc": 2856, "p99_cyc": 4347, "mean_cyc": 2074, "stddev_cyc": 1802, "n_samples": 500000},
+ {"iter": 1, "variant": "baseline", "w": 0, "p50_cyc": 2226, "p90_cyc": 3276, "p99_cyc": 4893, "mean_cyc": 2433, "stddev_cyc": 5733, "n_samples": 500000},
+ {"iter": 1, "variant": "wav_prefetch_24", "w": 24, "p50_cyc": 1932, "p90_cyc": 2814, "p99_cyc": 4137, "mean_cyc": 2063, "stddev_cyc": 2085, "n_samples": 500000},
+ {"iter": 1, "variant": "eytzinger", "w": 0, "p50_cyc": 1407, "p90_cyc": 1932, "p99_cyc": 2814, "mean_cyc": 1510, "stddev_cyc": 2243, "n_samples": 500000},
+ {"iter": 1, "variant": "wav_demand_7", "w": 7, "p50_cyc": 2058, "p90_cyc": 3003, "p99_cyc": 4326, "mean_cyc": 2201, "stddev_cyc": 2220, "n_samples": 500000},
+ {"iter": 1, "variant": "branchless", "w": 0, "p50_cyc": 2373, "p90_cyc": 3402, "p99_cyc": 4914, "mean_cyc": 2523, "stddev_cyc": 2496, "n_samples": 500000},
+ {"iter": 1, "variant": "wav_prefetch_7", "w": 7, "p50_cyc": 1995, "p90_cyc": 2898, "p99_cyc": 4158, "mean_cyc": 2125, "stddev_cyc": 1929, "n_samples": 500000},
+ {"iter": 2, "variant": "branchless", "w": 0, "p50_cyc": 2478, "p90_cyc": 3717, "p99_cyc": 5439, "mean_cyc": 2734, "stddev_cyc": 5642, "n_samples": 500000},
+ {"iter": 2, "variant": "wav_demand_7", "w": 7, "p50_cyc": 2457, "p90_cyc": 3528, "p99_cyc": 5019, "mean_cyc": 2630, "stddev_cyc": 7662, "n_samples": 500000},
+ {"iter": 2, "variant": "wav_prefetch_24", "w": 24, "p50_cyc": 2352, "p90_cyc": 3402, "p99_cyc": 4851, "mean_cyc": 2525, "stddev_cyc": 2630, "n_samples": 500000},
+ {"iter": 2, "variant": "wav_demand_24", "w": 24, "p50_cyc": 2604, "p90_cyc": 3780, "p99_cyc": 5418, "mean_cyc": 2811, "stddev_cyc": 2905, "n_samples": 500000},
+ {"iter": 2, "variant": "wav_prefetch_7", "w": 7, "p50_cyc": 2331, "p90_cyc": 3402, "p99_cyc": 4893, "mean_cyc": 2568, "stddev_cyc": 7012, "n_samples": 500000},
+ {"iter": 2, "variant": "baseline", "w": 0, "p50_cyc": 2793, "p90_cyc": 4011, "p99_cyc": 5691, "mean_cyc": 3003, "stddev_cyc": 6119, "n_samples": 500000},
+ {"iter": 2, "variant": "eytzinger", "w": 0, "p50_cyc": 1449, "p90_cyc": 1974, "p99_cyc": 2835, "mean_cyc": 1550, "stddev_cyc": 1898, "n_samples": 500000}
+]

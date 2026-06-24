@@ -1,0 +1,48 @@
+Pinned to core 0, freq=2.10 GHz, N=4194304, queries=200000, reps=10, variants=14
+Run order: w=2 w=0 w=24 w=20 w=4 w=16 w=10 w=3 w=12 w=5 w=6 w=8 w=7 w=32 
+  Running w=2 (fork)...
+  Running w=0 (fork)...
+  Running w=24 (fork)...
+  Running w=20 (fork)...
+  Running w=4 (fork)...
+  Running w=16 (fork)...
+  Running w=10 (fork)...
+  Running w=3 (fork)...
+  Running w=12 (fork)...
+  Running w=5 (fork)...
+  Running w=6 (fork)...
+  Running w=8 (fork)...
+  Running w=7 (fork)...
+  Running w=32 (fork)...
+
+Results (in original w order):
+  w=0: median=1743c (831.6ns), min=1638c, max=1806c, spread=168c
+  w=2: median=1722c (821.6ns), min=1680c, max=1743c, spread=63c
+  w=3: median=1491c (711.3ns), min=1449c, max=1554c, spread=105c
+  w=4: median=1701c (811.5ns), min=1617c, max=1764c, spread=147c
+  w=5: median=1407c (671.3ns), min=1344c, max=1617c, spread=273c
+  w=6: median=1470c (701.3ns), min=1428c, max=1575c, spread=147c
+  w=7: median=1365c (651.2ns), min=1302c, max=1512c, spread=210c
+  w=8: median=1722c (821.6ns), min=1638c, max=1806c, spread=168c
+  w=10: median=1365c (651.2ns), min=1323c, max=1407c, spread=84c
+  w=12: median=1491c (711.3ns), min=1386c, max=1554c, spread=168c
+  w=16: median=1701c (811.5ns), min=1617c, max=1743c, spread=126c
+  w=20: median=1344c (641.2ns), min=1302c, max=1428c, spread=126c
+  w=24: median=1323c (631.2ns), min=1281c, max=1449c, spread=168c
+  w=32: median=1890c (901.7ns), min=1722c, max=2079c, spread=357c
+[
+  {"w": 0, "med_cyc": 1743, "min_cyc": 1638, "max_cyc": 1806, "med_ns": 831.6, "rep_cycles": [1638,1638,1701,1722,1722,1743,1743,1764,1764,1806]},
+  {"w": 2, "med_cyc": 1722, "min_cyc": 1680, "max_cyc": 1743, "med_ns": 821.6, "rep_cycles": [1680,1680,1680,1701,1722,1722,1722,1722,1722,1743]},
+  {"w": 3, "med_cyc": 1491, "min_cyc": 1449, "max_cyc": 1554, "med_ns": 711.3, "rep_cycles": [1449,1449,1491,1491,1491,1491,1512,1512,1533,1554]},
+  {"w": 4, "med_cyc": 1701, "min_cyc": 1617, "max_cyc": 1764, "med_ns": 811.5, "rep_cycles": [1617,1680,1680,1680,1701,1701,1701,1701,1743,1764]},
+  {"w": 5, "med_cyc": 1407, "min_cyc": 1344, "max_cyc": 1617, "med_ns": 671.3, "rep_cycles": [1344,1386,1386,1407,1407,1407,1428,1428,1449,1617]},
+  {"w": 6, "med_cyc": 1470, "min_cyc": 1428, "max_cyc": 1575, "med_ns": 701.3, "rep_cycles": [1428,1428,1428,1428,1449,1470,1470,1491,1512,1575]},
+  {"w": 7, "med_cyc": 1365, "min_cyc": 1302, "max_cyc": 1512, "med_ns": 651.2, "rep_cycles": [1302,1323,1344,1344,1344,1365,1365,1365,1407,1512]},
+  {"w": 8, "med_cyc": 1722, "min_cyc": 1638, "max_cyc": 1806, "med_ns": 821.6, "rep_cycles": [1638,1638,1680,1701,1701,1722,1722,1722,1785,1806]},
+  {"w": 10, "med_cyc": 1365, "min_cyc": 1323, "max_cyc": 1407, "med_ns": 651.2, "rep_cycles": [1323,1323,1344,1365,1365,1365,1365,1386,1386,1407]},
+  {"w": 12, "med_cyc": 1491, "min_cyc": 1386, "max_cyc": 1554, "med_ns": 711.3, "rep_cycles": [1386,1407,1428,1428,1470,1491,1491,1512,1533,1554]},
+  {"w": 16, "med_cyc": 1701, "min_cyc": 1617, "max_cyc": 1743, "med_ns": 811.5, "rep_cycles": [1617,1638,1680,1701,1701,1701,1722,1722,1722,1743]},
+  {"w": 20, "med_cyc": 1344, "min_cyc": 1302, "max_cyc": 1428, "med_ns": 641.2, "rep_cycles": [1302,1344,1344,1344,1344,1344,1344,1344,1386,1428]},
+  {"w": 24, "med_cyc": 1323, "min_cyc": 1281, "max_cyc": 1449, "med_ns": 631.2, "rep_cycles": [1281,1281,1323,1323,1323,1323,1344,1365,1407,1449]},
+  {"w": 32, "med_cyc": 1890, "min_cyc": 1722, "max_cyc": 2079, "med_ns": 901.7, "rep_cycles": [1722,1785,1785,1785,1869,1890,1953,1974,1995,2079]}
+]

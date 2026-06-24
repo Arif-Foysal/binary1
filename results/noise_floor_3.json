@@ -1,0 +1,13 @@
+{
+  "array_size": 4194304,
+  "array_bytes": 33554432,
+  "n_queries": 200000,
+  "n_reps": 10,
+  "cpu_freq_ghz": 2.096,
+  "freq_stability_cv_pct": 0.00,
+  "core_pinned": 0,
+  "variants": [
+    {"label": "baseline", "median_ns": 951.8, "min_ns": 941.8, "max_ns": 961.8, "stddev_ns": 7.8, "speedup_pct": 0.0, "speedup_range": [-1.1, 1.1], "correct": 2000000},
+    {"label": "wf_7", "median_ns": 781.5, "min_ns": 771.5, "max_ns": 801.5, "stddev_ns": 9.2, "speedup_pct": 17.9, "speedup_range": [15.8, 18.9], "correct": 2000000}
+  ]
+}

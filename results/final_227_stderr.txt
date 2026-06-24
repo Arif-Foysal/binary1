@@ -1,0 +1,11 @@
+Detected CPU freq: 2.10 GHz
+Array: 134217728 elements (1024 MB)
+Queries: 200000, Reps: 5
+Warming up...
+
+Running 16 variants x 5 reps...
+  Rep 1/5
+  Rep 2/5
+  Rep 3/5
+  Rep 4/5
+  Rep 5/5

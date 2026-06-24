@@ -1,0 +1,148 @@
+=== Wavefront Bucketing — PMU Counter Experiment ===
+N=4194304, queries=50000, reps=2
+
+--- baseline ---
+Pinned to core 0, N=4194304, queries=50000, reps=2, variants=1, iterations=1
+
+--- Iteration 1/1 ---
+  baseline (pos=0) p50=2058 p90=2877 p99=3780 mean=2184 stddev=2731 [100000 samples]
+[
+ {"iter": 0, "variant": "baseline", "w": 0, "p50_cyc": 2058, "p90_cyc": 2877, "p99_cyc": 3780, "mean_cyc": 2184, "stddev_cyc": 2731, "n_samples": 100000}
+]
+
+ Performance counter stats for 'taskset -c 0 ./bench_review 4194304 50000 2 0 -- 1':
+
+     2,737,742,295      instructions                     #    1.02  insn per cycle            
+                                                  #    0.10  stalled cycles per insn     (33.31%)
+     2,688,972,285      cycles                                                                  (33.38%)
+        10,947,956      cache-misses                     #   16.17% of all cache refs           (33.49%)
+        67,705,279      cache-references                                                        (33.45%)
+        35,045,095      L1-dcache-load-misses            #    2.47% of all L1-dcache accesses   (33.38%)
+     1,416,440,878      L1-dcache-loads                                                         (33.28%)
+        51,708,432      branch-misses                                                           (33.24%)
+       281,537,816      stalled-cycles-backend           #   10.47% backend cycles idle         (33.24%)
+        72,636,705      stalled-cycles-frontend          #    2.70% frontend cycles idle        (33.23%)
+
+       1.301249198 seconds time elapsed
+
+       1.162990000 seconds user
+       0.137998000 seconds sys
+
+
+
+--- wf_prefetch_7 ---
+Pinned to core 0, N=4194304, queries=50000, reps=2, variants=1, iterations=1
+
+--- Iteration 1/1 ---
+  wav_prefetch_7 (pos=0) p50=1701 p90=2457 p99=3591 mean=1845 stddev=2609 [100000 samples]
+[
+ {"iter": 0, "variant": "wav_prefetch_7", "w": 7, "p50_cyc": 1701, "p90_cyc": 2457, "p99_cyc": 3591, "mean_cyc": 1845, "stddev_cyc": 2609, "n_samples": 100000}
+]
+
+ Performance counter stats for 'taskset -c 0 ./bench_review 4194304 50000 2 7 -- 1':
+
+     2,777,611,436      instructions                     #    1.02  insn per cycle            
+                                                  #    0.10  stalled cycles per insn     (33.20%)
+     2,728,352,970      cycles                                                                  (33.25%)
+        10,880,656      cache-misses                     #   15.62% of all cache refs           (33.33%)
+        69,673,954      cache-references                                                        (33.40%)
+        36,145,180      L1-dcache-load-misses            #    2.59% of all L1-dcache accesses   (33.39%)
+     1,394,096,420      L1-dcache-loads                                                         (33.39%)
+        51,648,452      branch-misses                                                           (33.40%)
+       264,191,182      stalled-cycles-backend           #    9.68% backend cycles idle         (33.35%)
+        72,062,088      stalled-cycles-frontend          #    2.64% frontend cycles idle        (33.28%)
+
+       1.321732777 seconds time elapsed
+
+       1.202376000 seconds user
+       0.119037000 seconds sys
+
+
+
+--- wf_demand_7 ---
+Pinned to core 0, N=4194304, queries=50000, reps=2, variants=1, iterations=1
+
+--- Iteration 1/1 ---
+  wav_demand_7 (pos=0) p50=1722 p90=2478 p99=3549 mean=1867 stddev=2711 [100000 samples]
+[
+ {"iter": 0, "variant": "wav_demand_7", "w": 7, "p50_cyc": 1722, "p90_cyc": 2478, "p99_cyc": 3549, "mean_cyc": 1867, "stddev_cyc": 2711, "n_samples": 100000}
+]
+
+ Performance counter stats for 'taskset -c 0 ./bench_review 4194304 50000 2 d7 -- 1':
+
+     2,745,210,353      instructions                     #    1.04  insn per cycle            
+                                                  #    0.09  stalled cycles per insn     (33.32%)
+     2,648,563,966      cycles                                                                  (33.40%)
+        10,728,814      cache-misses                     #   15.58% of all cache refs           (33.42%)
+        68,875,061      cache-references                                                        (33.38%)
+        35,650,011      L1-dcache-load-misses            #    2.54% of all L1-dcache accesses   (33.30%)
+     1,405,896,408      L1-dcache-loads                                                         (33.30%)
+        51,511,368      branch-misses                                                           (33.29%)
+       251,424,438      stalled-cycles-backend           #    9.49% backend cycles idle         (33.29%)
+        76,625,839      stalled-cycles-frontend          #    2.89% frontend cycles idle        (33.28%)
+
+       1.280700364 seconds time elapsed
+
+       1.169448000 seconds user
+       0.110947000 seconds sys
+
+
+
+--- eytzinger ---
+Pinned to core 0, N=4194304, queries=50000, reps=2, variants=1, iterations=1
+
+--- Iteration 1/1 ---
+  eytzinger (pos=0) p50=1113 p90=1407 p99=1890 mean=1172 stddev=1575 [100000 samples]
+[
+ {"iter": 0, "variant": "eytzinger", "w": 0, "p50_cyc": 1113, "p90_cyc": 1407, "p99_cyc": 1890, "mean_cyc": 1172, "stddev_cyc": 1575, "n_samples": 100000}
+]
+
+ Performance counter stats for 'taskset -c 0 ./bench_review 4194304 50000 2 -2 -- 1':
+
+     2,741,861,198      instructions                     #    1.04  insn per cycle            
+                                                  #    0.10  stalled cycles per insn     (33.24%)
+     2,634,292,673      cycles                                                                  (33.31%)
+         9,857,701      cache-misses                     #   14.93% of all cache refs           (33.39%)
+        66,021,663      cache-references                                                        (33.47%)
+        33,995,498      L1-dcache-load-misses            #    2.43% of all L1-dcache accesses   (33.46%)
+     1,397,699,605      L1-dcache-loads                                                         (33.39%)
+        51,516,152      branch-misses                                                           (33.29%)
+       263,823,672      stalled-cycles-backend           #   10.01% backend cycles idle         (33.22%)
+        67,892,235      stalled-cycles-frontend          #    2.58% frontend cycles idle        (33.22%)
+
+       1.276962486 seconds time elapsed
+
+       1.157631000 seconds user
+       0.115862000 seconds sys
+
+
+
+--- branchless ---
+Pinned to core 0, N=4194304, queries=50000, reps=2, variants=1, iterations=1
+
+--- Iteration 1/1 ---
+  branchless (pos=0) p50=2079 p90=2919 p99=4284 mean=2213 stddev=2498 [100000 samples]
+[
+ {"iter": 0, "variant": "branchless", "w": 0, "p50_cyc": 2079, "p90_cyc": 2919, "p99_cyc": 4284, "mean_cyc": 2213, "stddev_cyc": 2498, "n_samples": 100000}
+]
+
+ Performance counter stats for 'taskset -c 0 ./bench_review 4194304 50000 2 -1 -- 1':
+
+     2,749,159,291      instructions                     #    1.03  insn per cycle            
+                                                  #    0.08  stalled cycles per insn     (33.32%)
+     2,667,910,761      cycles                                                                  (33.39%)
+        10,914,594      cache-misses                     #   15.10% of all cache refs           (33.46%)
+        72,285,245      cache-references                                                        (33.41%)
+        36,307,761      L1-dcache-load-misses            #    2.58% of all L1-dcache accesses   (33.32%)
+     1,408,452,571      L1-dcache-loads                                                         (33.27%)
+        51,809,135      branch-misses                                                           (33.27%)
+       220,699,900      stalled-cycles-backend           #    8.27% backend cycles idle         (33.28%)
+        76,177,954      stalled-cycles-frontend          #    2.86% frontend cycles idle        (33.27%)
+
+       1.290327448 seconds time elapsed
+
+       1.166186000 seconds user
+       0.123913000 seconds sys
+
+
+

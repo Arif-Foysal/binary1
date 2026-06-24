@@ -1,0 +1,17 @@
+{
+  "array_size": 4194304,
+  "array_bytes": 33554432,
+  "n_queries": 200000,
+  "n_reps": 10,
+  "cpu_freq_ghz": 2.096,
+  "freq_stability_cv_pct": 0.00,
+  "core_pinned": 0,
+  "variants": [
+    {"label": "baseline", "median_ns": 941.8, "min_ns": 941.8, "max_ns": 951.8, "stddev_ns": 4.0, "speedup_pct": 0.0, "speedup_range": [-1.1, 0.0], "correct": 2000000},
+    {"label": "wf_3", "median_ns": 851.6, "min_ns": 841.6, "max_ns": 881.7, "stddev_ns": 11.4, "speedup_pct": 9.6, "speedup_range": [6.4, 10.6], "correct": 2000000},
+    {"label": "wf_5", "median_ns": 791.5, "min_ns": 791.5, "max_ns": 801.5, "stddev_ns": 3.0, "speedup_pct": 16.0, "speedup_range": [14.9, 16.0], "correct": 2000000},
+    {"label": "wf_7", "median_ns": 771.5, "min_ns": 771.5, "max_ns": 791.5, "stddev_ns": 6.6, "speedup_pct": 18.1, "speedup_range": [16.0, 18.1], "correct": 2000000},
+    {"label": "wf_10", "median_ns": 781.5, "min_ns": 771.5, "max_ns": 811.5, "stddev_ns": 9.8, "speedup_pct": 17.0, "speedup_range": [13.8, 18.1], "correct": 2000000},
+    {"label": "wf_24", "median_ns": 751.4, "min_ns": 741.4, "max_ns": 781.5, "stddev_ns": 9.8, "speedup_pct": 20.2, "speedup_range": [17.0, 21.3], "correct": 2000000}
+  ]
+}

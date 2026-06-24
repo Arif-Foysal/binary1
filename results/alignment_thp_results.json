@@ -1,0 +1,30 @@
+{
+  "alignment": {
+    "description": "Address alignment sensitivity (32MB, 50K queries, 10 reps)",
+    "results": [
+      {"offset_bytes": 0, "baseline_cyc": 2247, "wavefront_cyc": 1869, "speedup_pct": 16.8},
+      {"offset_bytes": 64, "baseline_cyc": 2289, "wavefront_cyc": 1869, "speedup_pct": 18.3},
+      {"offset_bytes": 128, "baseline_cyc": 2226, "wavefront_cyc": 1827, "speedup_pct": 17.9},
+      {"offset_bytes": 192, "baseline_cyc": 2310, "wavefront_cyc": 1827, "speedup_pct": 20.9},
+      {"offset_bytes": 256, "baseline_cyc": 2268, "wavefront_cyc": 1869, "speedup_pct": 17.6}
+    ],
+    "mean_speedup": 18.3,
+    "conclusion": "Speedup is consistent across all tested alignment offsets (0-256B at 64B granularity). No systematic dependence on array alignment."
+  },
+  "thp": {
+    "description": "Transparent huge page sensitivity (32MB, 100K queries, 3 reps)",
+    "results": [
+      {"mode": "malloc", "baseline_cyc": 2478, "wavefront_cyc": 1974, "speedup_pct": 20.3},
+      {"mode": "thp", "baseline_cyc": 2373, "wavefront_cyc": 2016, "speedup_pct": 15.0}
+    ],
+    "conclusion": "Wavefront speedup is preserved with transparent huge pages (+15.0% vs +20.3% with malloc). THP reduces baseline latency (~4%) via fewer TLB misses."
+  },
+  "hugepage_maphugtlb": {
+    "description": "Explicit MAP_HUGETLB at 16MB (100K queries, 3 reps)",
+    "results": [
+      {"mode": "malloc", "baseline_cyc": 1911, "wavefront_cyc": 1554, "speedup_pct": 18.7},
+      {"mode": "hugepage", "baseline_cyc": 2772, "wavefront_cyc": 1827, "speedup_pct": 34.1}
+    ],
+    "note": "MAP_HUGETLB results show higher absolute cycles for unknown reasons (possibly different physical DRAM region). Wavefront speedup is preserved."
+  }
+}
