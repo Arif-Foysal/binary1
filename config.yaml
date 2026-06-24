@@ -1,0 +1,48 @@
+# wavefront-bucketing pipeline configuration.
+# Edit before running. The pipeline.py CLI reads this on every command.
+project:
+  slug: "wavefront-bucketing" # kebab-case; used as kernel/dataset prefix
+kaggle:
+  username: "mdzero591"
+  # Datasets referenced by notebooks. The 'core' entry is created/updated by
+  # `pipeline.py upload-src`. Phase-result entries are created by
+  # `pipeline.py upload-results <phase>`. Add public dataset slugs as needed.
+  datasets:
+    core: "mdzero591/wavefront-bucketing-core"
+    # Intermediate results, populated as phases complete:
+    # phase1_results: "mdzero591/wavefront-bucketing-phase1-results"
+    # phase2_results: "mdzero591/wavefront-bucketing-phase2-results"
+
+  # Optional extra files bundled into the core dataset alongside src/*.py.
+  # Useful for fixed inputs like train/val splits that all notebooks should see.
+  core_extras: []
+  # core_extras: ["results/splits_v1.json"]
+
+# Pipeline control
+pipeline:
+  phases:
+    phase1:
+      description: "Local smoke test — small array, verify C builds and timing"
+      notebooks:
+        - id: "phase1a"
+          title: "Smoke test"
+          gpu: false
+          timeout_hours: 1
+          datasets: [] # core is always included; list extras here
+          success_criteria:
+            - "baseline_median_ns > 0"
+
+    phase2:
+      description: "Full sweep — large arrays, all w values"
+      notebooks:
+        - id: "phase2a"
+          title: "Full benchmark sweep"
+          gpu: false
+          timeout_hours: 6
+          datasets: []
+          success_criteria:
+            - "speedup_pct > 0"
+
+  max_retries_per_notebook: 5
+  poll_interval_seconds: 120
+  auto_advance: false
